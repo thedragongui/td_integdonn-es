@@ -1,0 +1,80 @@
+environment: dev
+
+spark:
+  app_name: off_nutrition_etl
+  master: local[*]
+  log_level: WARN
+  configs:
+    spark.sql.shuffle.partitions: 8
+    spark.sql.session.timeZone: UTC
+
+input:
+  format: json
+  dataset_path: data/export/off-products-fr.jsonl
+  schema_path: conf/off_schema.json
+  columns:
+    - code
+    - product_name
+    - product_name_fr
+    - product_name_en
+    - brands
+    - categories_tags
+    - countries_tags
+    - nutriscore_grade
+    - nova_group
+    - ecoscore_grade
+    - nutriments
+    - last_modified_t
+  language_priority:
+    - fr
+    - en
+  taxonomy_path: data/taxonomies/categories.json
+
+storage:
+  bronze_path: data/bronze/off_products
+  silver_path: data/silver/off_products
+  product_history_path: data/gold/dim_product_history
+
+output:
+  mysql:
+    url: jdbc:mysql://localhost:3306/off_dw
+    user: off_user
+    password_env: MYSQL_PASSWORD
+    driver: com.mysql.cj.jdbc.Driver
+    batch_size: 5000
+  metrics_path: metrics/latest_run.json
+  dimension_mode: overwrite
+  fact_mode: append
+  bridge_mode: overwrite
+
+quality:
+  required_fields:
+    - product_name_localized
+    - brand_name
+    - primary_category
+    - primary_country
+  required_nutrients:
+    - energy_kcal_100g
+    - fat_100g
+    - saturated_fat_100g
+    - sugars_100g
+    - salt_100g
+  completeness_weights:
+    product_name_localized: 2.0
+    brand_name: 1.5
+    primary_category: 1.5
+    primary_country: 1.0
+    energy_kcal_100g: 2.0
+    fat_100g: 1.0
+    saturated_fat_100g: 1.0
+    sugars_100g: 1.5
+    salt_100g: 1.5
+  numeric_bounds:
+    energy_kcal_100g: {min: 0, max: 900}
+    fat_100g: {min: 0, max: 100}
+    saturated_fat_100g: {min: 0, max: 60}
+    sugars_100g: {min: 0, max: 100}
+    salt_100g: {min: 0, max: 25}
+    proteins_100g: {min: 0, max: 100}
+    fiber_100g: {min: 0, max: 70}
+    sodium_100g: {min: 0, max: 40}
